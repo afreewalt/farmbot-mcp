@@ -6,6 +6,7 @@ import { z } from "zod";
 import { EphemeralConnection, checkMoveRateLimit } from "./services/connection.js";
 import { saveToken, clearConfig } from "./services/config.js";
 import { withTimeout } from "./utils/timeout.js";
+import { askAll } from "./utils/prompt.js";
 import {
   MoveParamsSchema,
   HomeParamsSchema,
@@ -110,17 +111,34 @@ function getOpts(): { json: boolean; timeout: number } {
 program
   .command("login")
   .description("Authenticate with FarmBot and store token")
-  .requiredOption("--email <email>", "FarmBot account email")
-  .requiredOption("--password <password>", "FarmBot account password")
+  .option("--email <email>", "FarmBot account email (asked if left out)")
+  .option("--password <password>", "FarmBot account password (asked, hidden, if left out)")
   .option("--server <url>", "FarmBot server URL", DEFAULT_SERVER)
-  .action(async (opts: { email: string; password: string; server: string }) => {
+  .action(async (opts: { email?: string; password?: string; server: string }) => {
     const { json } = getOpts();
+    let email = opts.email ?? "";
+    let password = opts.password ?? "";
+    if (!email || !password) {
+      console.log("Sign in with the email and password you use at my.farm.bot");
+      const questions = [
+        ...(email ? [] : [{ text: "Email: " }]),
+        ...(password ? [] : [{ text: "Password (hidden as you type): ", hidden: true }]),
+      ];
+      const answers = await askAll(questions);
+      if (!email) email = answers.shift() ?? "";
+      if (!password) password = answers.shift() ?? "";
+    }
+    if (!email || !password) {
+      console.error("Email and password are both needed.");
+      process.exitCode = 1;
+      return;
+    }
     try {
       const response = await fetch(`${opts.server}/api/tokens`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          user: { email: opts.email, password: opts.password },
+          user: { email, password },
         }),
       });
 
@@ -173,7 +191,7 @@ program
         "login",
         {
           ok: true,
-          data: `Authenticated as ${opts.email} (${data.token.unencoded.bot}). Token saved.`,
+          data: `Signed in as ${email} (${data.token.unencoded.bot}). Claude Desktop and Claude Code will use this FarmBot after you restart them.`,
         },
         json,
       );

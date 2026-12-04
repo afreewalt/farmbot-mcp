@@ -36,7 +36,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
     "prepublishOnly": "npm run build",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "login": "node dist/cli.js login"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",

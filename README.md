@@ -41,11 +41,13 @@ npm run build
 npm run smoke   # asks the sample garden a few questions to check it works
 ```
 
-**Easiest: run the connect script.** It asks for your my.farm.bot login in a Windows sign-in box and saves the token into both Claude Desktop and Claude Code. Dry run stays on. Add `-Live` later to let the bot really move, or `-DryRun` to switch back.
+**Easiest: sign in once.** This asks for your my.farm.bot email and password (the password stays hidden) and saves the sign-in in `~/.farmbot-agent`. Claude Desktop and Claude Code both read it from there, so nothing else needs editing. Restart Claude afterwards.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "$HOME\farmbot-mcp\scripts\connect-farmbot.ps1"
+cd $HOME\farmbot-mcp; npm run login
 ```
+
+To let the bot really move, remove `FARMBOT_DRY_RUN` from the Claude config. Or run `scripts\connect-farmbot.ps1 -Live`, which updates both apps (`-DryRun` switches back).
 
 Or do it by hand. **Get your FarmBot token yourself.** It is tied to your my.farm.bot login, so keep it private. Run this and type your password when asked:
 

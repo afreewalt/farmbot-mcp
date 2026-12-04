@@ -41,7 +41,13 @@ npm run build
 npm run smoke   # asks the sample garden a few questions to check it works
 ```
 
-**Get your FarmBot token yourself.** It is tied to your my.farm.bot login, so keep it private. Run this and type your password when asked:
+**Easiest: run the connect script.** It asks for your my.farm.bot login in a Windows sign-in box and saves the token into both Claude Desktop and Claude Code. Dry run stays on. Add `-Live` later to let the bot really move, or `-DryRun` to switch back.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$HOME\farmbot-mcp\scripts\connect-farmbot.ps1"
+```
+
+Or do it by hand. **Get your FarmBot token yourself.** It is tied to your my.farm.bot login, so keep it private. Run this and type your password when asked:
 
 ```powershell
 $cred = Get-Credential -Message "my.farm.bot login"; (Invoke-RestMethod -Method Post -Uri https://my.farm.bot/api/tokens -ContentType 'application/json' -Body (@{user=@{email=$cred.UserName; password=$cred.GetNetworkCredential().Password}} | ConvertTo-Json)).token.encoded | Set-Clipboard; "Token copied to clipboard"

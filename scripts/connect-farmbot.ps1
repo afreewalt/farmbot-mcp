@@ -22,9 +22,14 @@ if (-not $desktopConfig) { throw "Could not find the Claude Desktop config file.
 # Keep the current token unless we're only switching modes
 $token = $null
 if (-not ($Live -or $DryRun)) {
-  $cred = Get-Credential -Message 'Sign in with your my.farm.bot email and password'
-  if (-not $cred) { throw 'Cancelled.' }
-  $body = @{ user = @{ email = $cred.UserName; password = $cred.GetNetworkCredential().Password } } | ConvertTo-Json
+  # Ask in the terminal (pop-up sign-in boxes don't open in every terminal)
+  Write-Host 'Sign in with the email and password you use at my.farm.bot'
+  $email = (Read-Host 'Email').Trim()
+  $secure = Read-Host 'Password (hidden as you type)' -AsSecureString
+  if (-not $email -or $secure.Length -eq 0) { throw 'Email and password are both needed.' }
+  $plain = [System.Net.NetworkCredential]::new('', $secure).Password
+  $body = @{ user = @{ email = $email; password = $plain } } | ConvertTo-Json
+  $plain = $null
   try {
     $resp = Invoke-RestMethod -Method Post -Uri 'https://my.farm.bot/api/tokens' -ContentType 'application/json' -Body $body
   } catch {

@@ -1,14 +1,22 @@
-import { describe, it, expect, afterEach } from "vitest";
-import { saveToken, loadToken, clearConfig } from "./config.js";
-import { existsSync, unlinkSync, readFileSync, statSync } from "node:fs";
+import { describe, it, expect, afterEach, beforeAll, afterAll } from "vitest";
+import { saveToken, loadToken, clearConfig, configPath } from "./config.js";
+import { existsSync, statSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { homedir } from "node:os";
+import { tmpdir } from "node:os";
 
-const CONFIG_PATH = join(homedir(), ".farmbot-agent", "config.json");
+// Never touch the real ~/.farmbot-agent: point config at a throwaway folder.
+let dir = "";
+beforeAll(() => {
+  dir = mkdtempSync(join(tmpdir(), "farmbot-config-test-"));
+  process.env["FARMBOT_CONFIG_DIR"] = dir;
+});
+afterAll(() => {
+  delete process.env["FARMBOT_CONFIG_DIR"];
+  rmSync(dir, { recursive: true, force: true });
+});
 
 describe("config", () => {
   afterEach(() => {
-    // Clean up test config
     delete process.env["FARMBOT_TOKEN"];
   });
 
@@ -30,11 +38,12 @@ describe("config", () => {
     expect(loadToken()).toBe("test-token-789");
   });
 
-  it("sets restrictive file permissions on config", () => {
+  // Windows has no POSIX permission bits; Node reports 0o666 there.
+  it.skipIf(process.platform === "win32")("sets restrictive file permissions on config", () => {
     saveToken("perm-test", "https://my.farm.bot");
-    if (existsSync(CONFIG_PATH)) {
-      const stats = statSync(CONFIG_PATH);
-      const mode = stats.mode & 0o777;
+    expect(configPath().startsWith(dir)).toBe(true);
+    if (existsSync(configPath())) {
+      const mode = statSync(configPath()).mode & 0o777;
       expect(mode).toBe(0o600);
     }
   });

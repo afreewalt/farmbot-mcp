@@ -4,7 +4,83 @@ Agent-native CLI and MCP server for [FarmBot](https://farm.bot) hardware control
 
 Control your FarmBot from the terminal or let AI agents manage your garden through the [Model Context Protocol](https://modelcontextprotocol.io).
 
-## Install
+## Talk to the FarmBot in plain language (this fork)
+
+This fork adds a **garden mode** to the original project. Instead of 90 low-level tools, Claude gets 13 plain-language ones and answers in sentences:
+
+| Say something like… | Tool |
+|---|---|
+| "How's the garden?" / "Is the FarmBot OK?" | `garden_overview` |
+| "What's growing?" / "Where is the basil?" | `list_plants`, `find_plant` |
+| "Water the tomatoes" / "Water everything" | `water` |
+| "Take a picture of the lettuce" / "Show me recent photos" | `photo_of`, `recent_photos` |
+| "Any weeds?" / "Scan for weeds" | `weeds` |
+| "What has the FarmBot been doing?" | `what_happened` |
+| "Water the carrots every day at 7am" / "What's scheduled?" | `schedule_watering`, `show_schedule` |
+| "Go home" / **"STOP!"** / "OK, it's safe, resume" | `go_home`, `stop`, `resume` |
+
+If a name matches several plants, Claude asks which one. It won't act while the bot is stopped or busy. Watering or scheduling more than 10 plants at once needs a second "yes". `stop` always works, even in dry run.
+
+### Modes (environment variables)
+
+| Variable | Effect |
+|---|---|
+| *(no `FARMBOT_TOKEN`)* | **Sample garden**: a pretend bed for demos. Nothing real is read or moved. |
+| `FARMBOT_TOKEN` + `FARMBOT_DRY_RUN=1` | **Dry run**: reads your real garden, but only says what it *would* do. `stop` is real. |
+| `FARMBOT_TOKEN` alone | **Live**: actually waters, moves and takes photos. |
+| `FARMBOT_MODE=full` | Also turns on all the original `farmbot_*` tools (Lua, firmware, pins…). For the tech lead only. |
+
+### Windows setup
+
+The package isn't on npm, so build it from this repo (Node 20+):
+
+```powershell
+cd $HOME\farmbot-mcp
+npm install
+npm run build
+npm run smoke   # asks the sample garden a few questions to check it works
+```
+
+**Get your FarmBot token yourself.** It is tied to your my.farm.bot login, so keep it private. Run this and type your password when asked:
+
+```powershell
+$cred = Get-Credential -Message "my.farm.bot login"; (Invoke-RestMethod -Method Post -Uri https://my.farm.bot/api/tokens -ContentType 'application/json' -Body (@{user=@{email=$cred.UserName; password=$cred.GetNetworkCredential().Password}} | ConvertTo-Json)).token.encoded | Set-Clipboard; "Token copied to clipboard"
+```
+
+**Claude Desktop:** open Settings → Developer → Edit Config. Add this to `claude_desktop_config.json` (at `%APPDATA%\Claude\`), paste the token, then fully quit and reopen Claude:
+
+```json
+{
+  "mcpServers": {
+    "farmbot": {
+      "command": "node",
+      "args": ["C:\\Users\\YOU\\farmbot-mcp\\dist\\mcp.js"],
+      "env": {
+        "FARMBOT_TOKEN": "paste-token-here",
+        "FARMBOT_DRY_RUN": "1"
+      }
+    }
+  }
+}
+```
+
+Leave out `FARMBOT_TOKEN` to try the sample garden first. Remove `FARMBOT_DRY_RUN` when you're ready for the bot to really move.
+
+**Claude Code:**
+
+```powershell
+claude mcp add farmbot --scope user -e FARMBOT_DRY_RUN=1 -- node "$HOME\farmbot-mcp\dist\mcp.js"
+```
+
+### Before going live
+
+Watering uses your garden's sequence named **"Water plant"** (or any sequence with "water" in its name). It should have a location variable so it can be aimed at each plant (check it in the web app's Sequences page). Without one, `water` moves over each plant and then runs the sequence. Weed scans use a sequence with "weed" in its name, for example "Weed Detection Grid".
+
+The first live test should be `garden_overview`, then one `photo_of`, before any watering.
+
+---
+
+## Install (original project)
 
 ```bash
 npm install -g farmbot-agent

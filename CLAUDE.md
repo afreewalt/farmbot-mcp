@@ -11,6 +11,14 @@ TypeScript CLI + MCP server for FarmBot hardware control.
   - `PersistentConnection` (MCP): lazy-connect, reuse across tool calls, reconnect on disconnect
 - **Shared Zod schemas** in `src/types/schemas.ts` — single source of truth for CLI args and MCP tool input
 
+## Garden mode (plain language)
+
+- `src/garden/` holds the plain-language layer: `backend.ts` (live / dry-run / sample `GardenBackend`), `words.ts` (plant-name matching and plain-English formatting), `tools.ts` (13 tools plus the server `instructions`).
+- `FARMBOT_MODE=garden` (default) disables every `farmbot_*` tool in `mcp.ts`; `full` keeps them alongside the garden tools.
+- Garden tools return sentences, never JSON. Test them through `GardenBackend` fakes plus an in-memory MCP client (`src/garden/garden.test.ts`).
+- `FARMBOT_CONFIG_DIR` overrides `~/.farmbot-agent`. Tests must set it so they never write to the real home folder.
+- `npm run smoke` runs the built server over stdio against the sample garden.
+
 ## Key Constraints
 
 - ESM only (`"type": "module"`)

@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { RegisteredTool } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { chooseBackend } from "./garden/backend.js";
+import { GARDEN_INSTRUCTIONS, registerGardenTools } from "./garden/tools.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { PersistentConnection, checkMoveRateLimit } from "./services/connection.js";
 import { withTimeout } from "./utils/timeout.js";
@@ -85,9 +88,15 @@ async function withBot<T>(
 
 // ── MCP Server Setup ────────────────────────────────────────────────
 
+/**
+ * FARMBOT_MODE=garden (default): only the plain-language garden tools.
+ * FARMBOT_MODE=full: garden tools plus every low-level farmbot_* tool.
+ */
+const MODE = (process.env["FARMBOT_MODE"] ?? "garden").toLowerCase() === "full" ? "full" : "garden";
+
 const server = new McpServer(
   { name: "farmbot-agent", version: "0.1.0" },
-  { capabilities: { logging: {} } },
+  { capabilities: { logging: {} }, instructions: GARDEN_INSTRUCTIONS },
 );
 
 // ── Tools ───────────────────────────────────────────────────────────
@@ -1447,10 +1456,21 @@ neighbours.
 
 // ── Start Server ────────────────────────────────────────────────────
 
+// ── Garden mode ─────────────────────────────────────────────────────
+
+if (MODE === "garden") {
+  // Hide every low-level farmbot_* tool registered above. The SDK keeps them in a
+  // private map; disabled tools are not listed and cannot be called.
+  const registered = (server as unknown as { _registeredTools: Record<string, RegisteredTool> })._registeredTools;
+  for (const tool of Object.values(registered)) tool.disable();
+}
+const gardenBackend = chooseBackend(connection);
+registerGardenTools(server, gardenBackend);
+
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  console.error("[farmbot-agent] MCP server running on stdio");
+  console.error(`[farmbot-agent] MCP server running on stdio (mode: ${MODE}, bot: ${gardenBackend.kind})`);
 }
 
 main().catch((err) => {
